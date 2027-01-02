@@ -10,7 +10,8 @@ from fetch_data import http_get
 HERE = os.path.dirname(os.path.abspath(__file__))
 UNIVERSE_PATH = os.path.join(HERE, "paper_universe.json")
 OUT_PATH = os.path.join(HERE, "paper_prices.json")
-RANGE = os.environ.get("RANGE", "6mo")
+RANGE = os.environ.get("RANGE", "1y")
+STOCKS_PATH = os.path.join(HERE, "stocks.json")  # スクリーナーの財務指標を添える
 
 
 def fetch_daily(code):
@@ -31,8 +32,22 @@ def fetch_daily(code):
     return rows
 
 
+def load_meta():
+    """stocks.json（スクリーナー）からスコア・PBR・PER・配当利回り・時価総額を取り出す"""
+    try:
+        st = json.load(open(STOCKS_PATH, encoding="utf-8")).get("stocks", {})
+    except Exception:
+        return {}
+    keys = {"score": "score", "pbr": "pbr", "per": "per", "div": "div", "mc": "mc", "m": "market", "at": "at"}
+    out = {}
+    for code, q in st.items():
+        out[code] = {v: q.get(k) for k, v in keys.items() if q.get(k) is not None}
+    return out
+
+
 def main():
     uni = json.load(open(UNIVERSE_PATH, encoding="utf-8"))
+    meta = load_meta()
     prev = {}
     if os.path.exists(OUT_PATH):
         try:
@@ -47,7 +62,8 @@ def main():
             rows = fetch_daily(code)
             if len(rows) < 20:
                 raise RuntimeError("データ不足")
-            out[code] = {"name": s["name"], "group": s["group"], "sector": s.get("sector", ""), "rows": rows}
+            out[code] = {"name": s["name"], "group": s["group"], "sector": s.get("sector", ""),
+                         "meta": meta.get(code, {}), "rows": rows}
             ok += 1
             print(f"{code} {s['name']}: {len(rows)} 日 ({rows[0][0]}〜{rows[-1][0]})")
         except Exception as e:
