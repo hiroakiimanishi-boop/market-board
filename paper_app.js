@@ -64,7 +64,7 @@ function buildD(pp,dj,L){
   const nm={};(dj&&dj.series&&dj.series.n225?dj.series.n225.rows:[]).forEach(r=>{nm[r[0]]=r[1];});let ln=null;const n225=dates.map(d=>{if(nm[d]!=null)ln=nm[d];return ln;});const fn=n225.find(x=>x!=null)||1;for(let i=0;i<n225.length;i++)if(n225[i]==null)n225[i]=fn;
   D={updated:(L&&L.updated)||pp.updated,date:(L&&L.date)||dates[dates.length-1],dates,n225,stocks:{},all:(L&&L.stocks)||{},cand:Object.keys(pp.stocks),hasAll:!!(L&&L.stocks)};
   D.cand.forEach(code=>{const v=pp.stocks[code];addHist(code,v.name,v.rows,{group:v.group,sector:v.sector,meta:v.meta||{}});});
-  if(!D.hasAll){D.cand.forEach(code=>{D.all[code]=allFromHist(code);});}
+  D.cand.forEach(code=>{if(!D.all[code])D.all[code]=allFromHist(code);});
   Object.keys(D.all).forEach(code=>{NAMES[code]={n:D.all[code].n,norm:normText(D.all[code].n)};});
 }
 function allFromHist(code){const s=D.stocks[code],I=IND[code],n=D.dates.length-1;return {n:s.name,m:s.market,sec:s.sector,d:D.dates[n],o:s.o[n],h:s.h[n],l:s.l[n],c:s.c[n],v:s.v[n],r1:I.ret1,r5:I.ret5,r20:I.ret20,r60:I.ret60,hi:I.pctHi,rsi:I.rsi,vr:I.volr,ma:I.aboveMa==null?null:(I.aboveMa?1:0),x:I.cross?[I.cross.type,I.cross.days]:null,sd:I.sd,tv:I.tv,s:s.c.slice(-20),score:s.meta.score,pbr:s.meta.pbr,per:s.meta.per,div:s.meta.div,mc:s.meta.mc};}
