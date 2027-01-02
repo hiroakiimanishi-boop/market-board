@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>50万円チャレンジ</title>
-<meta name="claude:search" content="元手50万円で日本の個別株を模擬売買するペーパートレードの口座ページ。実在する40銘柄の日足で注文を出し、損益と目標150万円までの進み具合を見る。AIの戦略ボット7体と日経225が同じ元手で競うリーグ、きょうの値動きとシグナル、銘柄ボード、取引履歴がある。株の練習帳、バーチャル株取引、仮想トレードとも。">
+<meta name="claude:search" content="元手50万円で日本の個別株を模擬売買するペーパートレードの口座ページ。東証の全銘柄（約3,500）を検索して注文を出し、損益と目標150万円までの進み具合を見る。AIの戦略ボット7体と日経225が同じ元手で競うリーグ、きょうの値動きとシグナル、銘柄ボード、取引履歴がある。株の練習帳、バーチャル株取引、仮想トレードとも。">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
 <style>
 /* 設計: 証券口座の画面をひとつの縦長の帳面に。ティッカー → 口座（大数字と目標バー）→ 保有 → リーグ → きょうの注目 → 銘柄ボード → 履歴 → 設定。色は日本式（上げ＝赤・下げ＝青）、数字は等幅 */
@@ -102,6 +102,16 @@ input[type=number],input[type=date]{font-family:var(--font-num)}
 .avatar.dark{color:#141A26}
 .banner{background:var(--gold-soft);border:1px solid var(--gold);color:var(--fg);padding:10px 14px;font-size:13px;line-height:1.6}
 .banner a{color:var(--gold);font-weight:700}
+.search{position:relative;flex:1 1 260px;min-width:0;max-width:420px}
+.search input{width:100%;padding:9px 12px 9px 34px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--fg);font:inherit;font-size:14px}
+.search::before{content:"";position:absolute;left:12px;top:50%;width:12px;height:12px;border:2px solid var(--muted);border-radius:50%;transform:translateY(-60%)}
+.search::after{content:"";position:absolute;left:22px;top:50%;width:6px;height:2px;background:var(--muted);transform:rotate(45deg) translateY(4px)}
+.sresults{position:absolute;left:0;right:0;top:calc(100% + 4px);background:var(--surface);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.14);z-index:15;max-height:320px;overflow-y:auto;display:none}
+.sresults.open{display:block}
+.sresults button{display:grid;grid-template-columns:1fr auto;gap:2px 10px;width:100%;text-align:left;appearance:none;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--fg);font:inherit;font-size:13px;padding:8px 12px;cursor:pointer}
+.sresults button:hover,.sresults button.active{background:var(--surface-2)}
+.sresults .nm{font-weight:500}.sresults .cd{font-size:11px;color:var(--muted)}.sresults .px{text-align:right}
+.sresults .none{padding:10px 12px;font-size:13px;color:var(--muted)}
 @media (max-width:480px){.card{padding:14px 14px}}
 </style>
 
@@ -117,7 +127,7 @@ header .meta b{color:var(--fg);font-weight:500}
 <header>
   <div class="eyebrow">ペーパートレード</div>
   <h1>50万円チャレンジ</h1>
-  <div class="meta"><span>終値 <b class="num" id="metaDate">—</b></span><span>更新 <b class="num" id="metaUpd">—</b></span><span>候補 <b>40銘柄</b></span><span>目標 <b class="num" id="metaGoal">150万円</b></span></div>
+  <div class="meta"><span>終値 <b class="num" id="metaDate">—</b></span><span>更新 <b class="num" id="metaUpd">—</b></span><span>銘柄 <b class="num" id="metaCount">—</b></span><span>目標 <b class="num" id="metaGoal">150万円</b></span></div>
   <div class="banner" id="snapBanner" hidden>このページは <b id="snapDate"></b> 時点のスナップショットです。毎営業日16:40に更新される版は <a href="https://hiroakiimanishi-boop.github.io/market-board/paper.html" target="_blank" rel="noopener">market-board の paper.html ↗</a> で開けます（注文と残高は開いた場所ごとに別々に保存されます）。</div>
 </header>
 
@@ -174,9 +184,9 @@ header .meta b{color:var(--fg);font-weight:500}
 .pend .x{margin-left:auto}
 </style>
 <section class="card" aria-labelledby="h-pos">
-  <div class="card-head"><h2 id="h-pos">保有銘柄</h2><div class="chips"><button type="button" class="btn primary" id="btnOrder">注文する</button></div></div>
+  <div class="card-head"><h2 id="h-pos">保有銘柄</h2><div class="chips" style="flex:1 1 auto;justify-content:flex-end;align-items:center"><div class="search"><input type="text" id="searchBox" placeholder="銘柄を探す（コードか社名）" autocomplete="off" aria-label="銘柄を探す"><div class="sresults" id="searchResults"></div></div><button type="button" class="btn primary" id="btnOrder">注文する</button></div></div>
   <div class="tbl-wrap"><table class="posgrid" id="posTbl"><thead><tr><th>銘柄</th><th>株数</th><th>平均取得</th><th>現在値</th><th>きょう</th><th>評価損益</th><th>損切り／利確</th><th></th></tr></thead><tbody></tbody></table></div>
-  <p class="empty" id="posEmpty">まだ何も持っていません。「注文する」か、下の銘柄ボードで気になる銘柄を押してください。</p>
+  <p class="empty" id="posEmpty">まだ何も持っていません。上の検索欄にコードか社名を入れるか、下の銘柄ボードで気になる銘柄を押してください。</p>
   <div class="pendlist" id="pendList"></div>
 </section>
 
@@ -238,6 +248,7 @@ header .meta b{color:var(--fg);font-weight:500}
 </style>
 <section class="card" aria-labelledby="h-today">
   <div class="card-head"><h2 id="h-today">きょうの注目</h2><span class="hint" id="todayHint"></span></div>
+  <p class="foot" id="todayScope"></p>
   <div class="movers" id="movers"></div>
   <div class="sigs" id="sigs"></div>
 </section>
@@ -259,13 +270,17 @@ header .meta b{color:var(--fg);font-weight:500}
 .stock .tags .mark{font-size:10px;padding:0 6px}
 </style>
 <section class="card" aria-labelledby="h-board">
-  <div class="card-head"><h2 id="h-board">銘柄ボード</h2><span class="hint">押すと値動きと注文画面が開く</span></div>
+  <div class="card-head"><h2 id="h-board">銘柄ボード</h2><span class="hint" id="boardHint">押すと値動きと注文画面が開く</span></div>
   <div class="boardctl">
     <div class="chips" id="groupChips"></div>
-    <label class="small muted" for="sortSel">並べ替え</label>
-    <select id="sortSel"><option value="ret1">きょうの騰落率</option><option value="ret5">5日騰落率</option><option value="ret20">1か月騰落率</option><option value="ret60">3か月騰落率</option><option value="volr">出来高の急増</option><option value="score">バリュースコア</option><option value="name">銘柄コード</option></select>
+  </div>
+  <div class="boardctl">
+    <label class="small muted" for="mktSel">市場</label><select id="mktSel"><option value="">すべて</option><option value="プライム">プライム</option><option value="スタンダード">スタンダード</option><option value="グロース">グロース</option></select>
+    <label class="small muted" for="secSel">業種</label><select id="secSel"><option value="">すべて</option></select>
+    <label class="small muted" for="liqSel">規模</label><select id="liqSel"><option value="1">時価総額100億円以上・売買代金1億円/日以上</option><option value="0">すべて（小型株も）</option></select>
   </div>
   <div class="board" id="board"></div>
+  <div class="chips"><button type="button" class="btn" id="boardMore" hidden>さらに40件</button></div>
 </section>
 
 <!-- ===== 取引履歴 ===== -->
@@ -313,13 +328,13 @@ footer{font-size:12px;color:var(--muted);line-height:1.7;max-width:60em}
   <h2 id="h-notes">計算の前提</h2>
   <div class="notes">
     <div><h3>約定</h3><p>寄付成行は、注文した日の次の営業日の始値で約定（データが届いた時点で自動的に処理）。損切り・利確は日中の安値・高値で判定し、窓を開けた日は始値で約定。資金が足りなければ買える株数まで減らす。</p></div>
-    <div><h3>候補40銘柄</h3><p>スクリーナーから、たーちゃん式シクリカルバリュー上位12、52週高値圏10、値動きの大きい8、TOPIX Core30から10（2026年10月選定）。毎営業日16:40に日足を取得。</p></div>
+    <div><h3>銘柄とデータ</h3><p>東証の内国株 全銘柄（プライム・スタンダード・グロース、約3,500）を売買できる。日足は market-data リポジトリが毎営業日16:10に取得。戦略リーグのボットは当面、候補40銘柄（たーちゃん式バリュー上位12、52週高値圏10、高ボラ8、Core30から10）から選ぶ。</p></div>
     <div><h3>ボットの判断</h3><p>バリューは財務スコア順、モメンタムは60日高値圏で60日上昇率順、逆張りは60日下落率順、高ボラは60日の値動きの大きさ順に5銘柄。大型MAクロスは時価総額上位5を5日線が25日線を上回る間だけ持つ。レバ3.3倍は高ボラ5銘柄を毎日3.3倍で建て直す。</p></div>
-    <div><h3>含まないもの</h3><p>配当・税金・貸株料・約定のずれ・値幅制限。これは練習用の計算で、売買の指示や投資助言ではない。</p></div>
+    <div><h3>含まないもの</h3><p>配当・税金・貸株料・約定のずれ・値幅制限。板の薄い小型株は現実には始値で買えないことがあり、シミュレーションはそこを無視する。練習用の計算で、売買の指示や投資助言ではない。</p></div>
   </div>
 </section>
 
-<footer>データ: market-board の paper_prices.json（Yahoo Finance、個別株の日足）と data.json（日経225）。GitHub Actions が毎営業日16:40に更新。注文の記録はこのブラウザの localStorage に保存され、他の端末には届きません。端末を変えるときはバックアップをコピーして貼り付けてください。</footer>
+<footer>データ: market-data の latest.json と prices/（Yahoo Finance、全銘柄の日足と指標、毎営業日16:10更新）、market-board の paper_prices.json（候補40銘柄）と data.json（日経225）。注文の記録はこのブラウザの localStorage に保存され、他の端末には届きません。端末を変えるときはバックアップをコピーして貼り付けてください。</footer>
 </div>
 
 <!-- ===== 銘柄の詳細と注文（引き出し） ===== -->
@@ -354,7 +369,7 @@ footer{font-size:12px;color:var(--muted);line-height:1.7;max-width:60em}
 <div class="scrim" id="scrim"></div>
 <aside class="drawer" id="drawer" aria-label="銘柄の詳細と注文" aria-hidden="true">
   <div class="dh"><div><h2 id="dName">—</h2><div class="cd" id="dCode"></div></div><button type="button" class="close" id="dClose">閉じる</button></div>
-  <label class="small muted" for="dSel">ほかの銘柄を見る <select id="dSel"></select></label>
+  <div class="search"><input type="text" id="dSearch" placeholder="ほかの銘柄を探す（コードか社名）" autocomplete="off" aria-label="ほかの銘柄を探す"><div class="sresults" id="dSearchResults"></div></div>
   <div class="pxrow"><span class="px num" id="dPx"></span><span class="pc num" id="dPc"></span><span class="small muted" id="dDate"></span></div>
   <div class="legend"><span><i style="border-top-color:var(--ink)"></i>終値</span><span><i style="border-top-color:var(--b7)"></i>5日線</span><span><i style="border-top-color:var(--b6)"></i>25日線</span><span><i class="dash"></i>平均取得・損切り・利確</span></div>
   <div class="chart" id="dChart"></div>
@@ -380,6 +395,8 @@ footer{font-size:12px;color:var(--muted);line-height:1.7;max-width:60em}
 'use strict';
 /* ========== 定数 ========== */
 const START=500000, KEY='challenge.v1', RATE=0.028/250, RUIN=0.3, DEFAULT_LEAGUE='2026-10-26';
+const DATA_BASE='https://hiroakiimanishi-boop.github.io/market-data/';
+const LIQ_MC=1e10, LIQ_TV=1e8;
 const BOTS=[
   {id:'value',name:'バリュー',ini:'値',col:'var(--b1)',dark:false,motto:'安く買って、待つ',kind:'pick',pick:'value'},
   {id:'momentum',name:'モメンタム',ini:'勢',col:'var(--b2)',dark:false,motto:'強いものはもっと強い',kind:'pick',pick:'momentum'},
@@ -393,17 +410,18 @@ const GROUPS={value:'バリュー',momentum:'モメンタム',highvol:'高ボラ
 const JW=['日','月','火','水','木','金','土'];
 const $=id=>document.getElementById(id);
 const jstNow=()=>new Date(Date.now()+9*3600e3);
-const todayIso=()=>jstNow().toISOString().slice(0,10);
 const isoJa=(iso,y)=>{const [a,b,c]=iso.split('-').map(Number);return (y?a+'/':'')+b+'/'+c+'（'+JW[new Date(a,b-1,c).getDay()]+'）';};
 const isoShort=iso=>{const [,b,c]=iso.split('-').map(Number);return b+'/'+c;};
 const yen=x=>(x<0?'−':'')+Math.round(Math.abs(x)).toLocaleString('ja-JP')+'円';
 const syen=x=>(x>0?'+':x<0?'−':'±')+Math.round(Math.abs(x)).toLocaleString('ja-JP')+'円';
 const pct=(x,d)=>x==null?'—':(x>0?'+':x<0?'−':'')+(Math.abs(x)*100).toFixed(d==null?1:d)+'%';
 const man=x=>{const v=x/10000;return (Math.abs(v-Math.round(v))<0.05?Math.round(v).toLocaleString('ja-JP'):v.toLocaleString('ja-JP',{maximumFractionDigits:1,minimumFractionDigits:1}))+'万';};
+const oku=x=>x==null?'—':x>=1e12?(x/1e12).toFixed(1)+'兆円':Math.round(x/1e8).toLocaleString('ja-JP')+'億円';
 const cls=x=>x>0?'pos':x<0?'neg':'';
 const fmtPx=x=>x==null?'—':x.toLocaleString('ja-JP',{maximumFractionDigits:1});
 const sdOf=a=>{if(!a.length)return 0;const m=a.reduce((p,q)=>p+q,0)/a.length;return Math.sqrt(a.reduce((p,q)=>p+(q-m)*(q-m),0)/a.length);};
 const maAt=(c,k,t)=>{if(t<k-1)return null;let s=0;for(let j=t-k+1;j<=t;j++)s+=c[j];return s/k;};
+const normText=s=>(s||'').replace(/[Ａ-Ｚａ-ｚ０-９]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0xFEE0)).replace(/[ぁ-ん]/g,ch=>String.fromCharCode(ch.charCodeAt(0)+0x60)).replace(/[　\s・\-－]/g,'').toLowerCase();
 
 /* ========== 保存 ========== */
 const store={orders:[],settings:{lot:100,fill:'open',com:0,goal:1500000,margin:0,league:DEFAULT_LEAGUE},seq:1};
@@ -412,37 +430,65 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify({orders:store.orders
 
 /* ========== データ ========== */
 let D=null, IND={}, ACC=null, LEAGUE=null;
-const ui={focus:'me',group:'all',sort:'ret1',drawer:null,side:'buy'};
+const ui={focus:'me',group:'cand',mkt:'',sec:'',liq:'1',more:0,drawer:null,side:'buy'};
+const NAMES={};  // 検索用 {code:{n,norm}}
 
-function normalize(pp,dj){
-  const codes=Object.keys(pp.stocks);
-  const dateSet=new Set(); codes.forEach(c=>pp.stocks[c].rows.forEach(r=>dateSet.add(r[0])));
-  const dates=[...dateSet].sort();
-  const stocks={};
-  codes.forEach(code=>{const v=pp.stocks[code];const m={};v.rows.forEach(r=>{m[r[0]]=r;});let last=v.rows[0];const o=[],h=[],l=[],c=[],vol=[];dates.forEach(d=>{const r=m[d]||[d,last[4],last[4],last[4],last[4],0];if(m[d])last=r;o.push(r[1]);h.push(r[2]);l.push(r[3]);c.push(r[4]);vol.push(r[5]);});stocks[code]={code,name:v.name,group:v.group,sector:v.sector||'',meta:v.meta||{},o,h,l,c,v:vol};});
-  const nm={};(dj.series&&dj.series.n225?dj.series.n225.rows:[]).forEach(r=>{nm[r[0]]=r[1];});
-  let ln=null;const n225=dates.map(d=>{if(nm[d]!=null)ln=nm[d];return ln;});
-  const firstN=n225.find(x=>x!=null)||1;for(let i=0;i<n225.length;i++)if(n225[i]==null)n225[i]=firstN;
-  return {updated:pp.updated,dates,n225,stocks};
+function alignRows(rows,dates){
+  const m={};rows.forEach(r=>{m[r[0]]=r;});const o=[],h=[],l=[],c=[],v=[];let last=null;let first=-1;
+  dates.forEach((d,i)=>{let r=m[d];if(r){if(first<0)first=i;last=r;}else if(last){r=[d,last[4],last[4],last[4],last[4],0];}else{r=null;}o.push(r?r[1]:null);h.push(r?r[2]:null);l.push(r?r[3]:null);c.push(r?r[4]:null);v.push(r?r[5]:0);});
+  if(first>0){const f=m[dates[first]][4];for(let i=0;i<first;i++){o[i]=h[i]=l[i]=c[i]=f;}}
+  return {o,h,l,c,v,first};
 }
-function computeInd(){
-  const n=D.dates.length-1;
-  Object.values(D.stocks).forEach(s=>{
-    const c=s.c;const ma5=[],ma25=[];for(let t=0;t<=n;t++){ma5.push(maAt(c,5,t));ma25.push(maAt(c,25,t));}
-    let cross=null;for(let t=n;t>=25;t--){const a=ma5[t]-ma25[t],b=ma5[t-1]-ma25[t-1];if(a>0&&b<=0){cross={type:'GC',days:n-t};break;}if(a<0&&b>=0){cross={type:'DC',days:n-t};break;}}
-    const r=k=>n-k>=0?c[n]/c[n-k]-1:null;
-    const a=Math.max(0,n-59);let hi=0,lo=Infinity;for(let t=a;t<=n;t++){hi=Math.max(hi,s.h[t]);lo=Math.min(lo,s.l[t]);}
-    let g=0,ls=0;for(let t=Math.max(1,n-13);t<=n;t++){const d=c[t]-c[t-1];if(d>0)g+=d;else ls-=d;}
-    const rsi=ls===0?100:100-100/(1+g/ls);
-    let vs=0,cnt=0;for(let t=n-20;t<n;t++){if(t>=0){vs+=s.v[t];cnt++;}}const volr=cnt&&vs?s.v[n]/(vs/cnt):null;
-    const rets=[];for(let t=Math.max(1,n-59);t<=n;t++)rets.push(c[t]/c[t-1]-1);
-    IND[s.code]={ret1:r(1),ret5:r(5),ret20:r(20),ret60:r(60),ma5,ma25,cross,hi60:hi,lo60:lo,pctHi:c[n]/hi,rsi,volr,sd:sdOf(rets),aboveMa:ma5[n]!=null&&ma25[n]!=null?ma5[n]>ma25[n]:null};
-  });
+function addHist(code,name,rows,extra){
+  const a=alignRows(rows,D.dates);const A=D.all[code]||{};
+  D.stocks[code]=Object.assign({code,name:name||A.n||code,group:extra&&extra.group||null,sector:extra&&extra.sector||A.sec||'',market:A.m||(extra&&extra.market)||'',meta:Object.assign({score:A.score,pbr:A.pbr,per:A.per,div:A.div,mc:A.mc},extra&&extra.meta||{}),hist:true,first:a.first},a);
+  computeIndFor(code);
+}
+function synthHist(code){
+  const A=D.all[code];if(!A||D.stocks[code])return;const s=A.s||[A.c];const n=D.dates.length;const c=new Array(n).fill(s[0]);
+  for(let k=0;k<s.length;k++){const i=n-s.length+k;if(i>=0)c[i]=s[k];}
+  const last=n-1;const o=c.slice(),h=c.slice(),l=c.slice();o[last]=A.o;h[last]=A.h;l[last]=A.l;const v=new Array(n).fill(0);v[last]=A.v;
+  D.stocks[code]={code,name:A.n,group:null,sector:A.sec,market:A.m,meta:{score:A.score,pbr:A.pbr,per:A.per,div:A.div,mc:A.mc},hist:false,first:Math.max(0,n-s.length),o,h,l,c,v};
+  computeIndFor(code);
+}
+function buildD(pp,dj,L){
+  const dateSet=new Set(L&&L.dates?L.dates:[]);Object.values(pp.stocks).forEach(v=>v.rows.forEach(r=>dateSet.add(r[0])));
+  const dates=[...dateSet].sort();
+  const nm={};(dj&&dj.series&&dj.series.n225?dj.series.n225.rows:[]).forEach(r=>{nm[r[0]]=r[1];});let ln=null;const n225=dates.map(d=>{if(nm[d]!=null)ln=nm[d];return ln;});const fn=n225.find(x=>x!=null)||1;for(let i=0;i<n225.length;i++)if(n225[i]==null)n225[i]=fn;
+  D={updated:(L&&L.updated)||pp.updated,date:(L&&L.date)||dates[dates.length-1],dates,n225,stocks:{},all:(L&&L.stocks)||{},cand:Object.keys(pp.stocks),hasAll:!!(L&&L.stocks)};
+  D.cand.forEach(code=>{const v=pp.stocks[code];addHist(code,v.name,v.rows,{group:v.group,sector:v.sector,meta:v.meta||{}});});
+  if(!D.hasAll){D.cand.forEach(code=>{D.all[code]=allFromHist(code);});}
+  Object.keys(D.all).forEach(code=>{NAMES[code]={n:D.all[code].n,norm:normText(D.all[code].n)};});
+}
+function allFromHist(code){const s=D.stocks[code],I=IND[code],n=D.dates.length-1;return {n:s.name,m:s.market,sec:s.sector,d:D.dates[n],o:s.o[n],h:s.h[n],l:s.l[n],c:s.c[n],v:s.v[n],r1:I.ret1,r5:I.ret5,r20:I.ret20,r60:I.ret60,hi:I.pctHi,rsi:I.rsi,vr:I.volr,ma:I.aboveMa==null?null:(I.aboveMa?1:0),x:I.cross?[I.cross.type,I.cross.days]:null,sd:I.sd,tv:I.tv,s:s.c.slice(-20),score:s.meta.score,pbr:s.meta.pbr,per:s.meta.per,div:s.meta.div,mc:s.meta.mc};}
+function computeIndFor(code){
+  const s=D.stocks[code];const n=D.dates.length-1;const c=s.c;const ma5=[],ma25=[];for(let t=0;t<=n;t++){ma5.push(maAt(c,5,t));ma25.push(maAt(c,25,t));}
+  let cross=null;for(let t=n;t>=25;t--){const a=ma5[t]-ma25[t],b=ma5[t-1]-ma25[t-1];if(a>0&&b<=0){cross={type:'GC',days:n-t};break;}if(a<0&&b>=0){cross={type:'DC',days:n-t};break;}}
+  const r=k=>n-k>=0?c[n]/c[n-k]-1:null;const a=Math.max(0,n-59);let hi=0;for(let t=a;t<=n;t++)hi=Math.max(hi,s.h[t]);
+  let g=0,ls=0;for(let t=Math.max(1,n-13);t<=n;t++){const d=c[t]-c[t-1];if(d>0)g+=d;else ls-=d;}const rsi=ls===0?100:100-100/(1+g/ls);
+  let vs=0,cnt=0;for(let t=n-20;t<n;t++){if(t>=0){vs+=s.v[t];cnt++;}}const volr=cnt&&vs?s.v[n]/(vs/cnt):null;
+  const rets=[];for(let t=Math.max(1,n-59);t<=n;t++)rets.push(c[t]/c[t-1]-1);
+  let tv=0,tc=0;for(let t=Math.max(0,n-19);t<=n;t++){tv+=s.c[t]*s.v[t];tc++;}
+  IND[code]={ret1:r(1),ret5:r(5),ret20:r(20),ret60:r(60),ma5,ma25,cross,hi60:hi,pctHi:c[n]/hi,rsi,volr,sd:sdOf(rets),aboveMa:ma5[n]!=null&&ma25[n]!=null?ma5[n]>ma25[n]:null,tv:tc?tv/tc:0};
+  if(!s.hist&&D.all[code]){const A=D.all[code];Object.assign(IND[code],{ret1:A.r1,ret5:A.r5,ret20:A.r20,ret60:A.r60,cross:A.x?{type:A.x[0],days:A.x[1]}:null,pctHi:A.hi,rsi:A.rsi,volr:A.vr,sd:A.sd,aboveMa:A.ma==null?null:!!A.ma,tv:A.tv});}
+}
+function indOf(code){
+  if(IND[code])return IND[code];const A=D.all[code];if(!A)return null;
+  return {ret1:A.r1,ret5:A.r5,ret20:A.r20,ret60:A.r60,cross:A.x?{type:A.x[0],days:A.x[1]}:null,pctHi:A.hi,rsi:A.rsi,volr:A.vr,sd:A.sd,aboveMa:A.ma==null?null:!!A.ma,tv:A.tv,ma5:null,ma25:null};
+}
+function info(code){const s=D.stocks[code];if(s)return s;const A=D.all[code];if(!A)return null;return {code,name:A.n,sector:A.sec,market:A.m,group:null,meta:{score:A.score,pbr:A.pbr,per:A.per,div:A.div,mc:A.mc},hist:false};}
+function lastPx(code){const s=D.stocks[code];if(s)return s.c[s.c.length-1];const A=D.all[code];return A?A.c:null;}
+function isLiquid(code){const A=D.all[code];return !!A&&(A.mc||0)>=LIQ_MC&&(A.tv||0)>=LIQ_TV;}
+const pendingFetch={};
+function ensureHist(codes){
+  const need=codes.filter(c=>c&&!D.stocks[c]&&D.all[c]);if(!need.length)return Promise.resolve(false);
+  if(D.snapshot){need.forEach(synthHist);return Promise.resolve(true);}
+  return Promise.all(need.map(code=>{if(pendingFetch[code])return pendingFetch[code];const p=fetch(DATA_BASE+'prices/'+code+'.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}).then(h=>{if(!D.stocks[code])addHist(code,h.name,h.rows);}).catch(()=>{synthHist(code);}).finally(()=>{delete pendingFetch[code];});pendingFetch[code]=p;return p;})).then(()=>true);
 }
 
 /* ========== ボットの銘柄選び ========== */
 function picksAt(kind,t){
-  const codes=Object.keys(D.stocks);const a=Math.max(0,t-60);const meta=c=>D.stocks[c].meta||{};
+  const codes=D.cand.slice();const a=Math.max(0,t-60);const meta=c=>D.stocks[c].meta||{};
   if(kind==='value'){const v=codes.filter(c=>D.stocks[c].group==='value');return (v.length?v:codes).sort((x,y)=>(meta(y).score||0)-(meta(x).score||0)).slice(0,5);}
   if(kind==='momentum'){const l=codes.map(c=>{const p=D.stocks[c].c;let hi=0;for(let j=a;j<=t;j++)hi=Math.max(hi,p[j]);return {c,ret:p[t]/p[a]-1,near:p[t]/hi};});return l.filter(x=>x.near>=0.95).sort((x,y)=>y.ret-x.ret).concat(l.filter(x=>x.near<0.95).sort((x,y)=>y.ret-x.ret)).slice(0,5).map(x=>x.c);}
   if(kind==='contra')return codes.map(c=>({c,ret:D.stocks[c].c[t]/D.stocks[c].c[a]-1})).sort((x,y)=>x.ret-y.ret).slice(0,5).map(x=>x.c);
@@ -483,7 +529,8 @@ function runAccount(){
   const orders=store.orders.slice().sort((a,b)=>a.ts.localeCompare(b.ts)||a.id-b.id);
   let cash=START;const pos={};let realized=0,changed=false,ruinAt=null,trades=0;
   const byDate={},pre=[];const pend=[];
-  orders.forEach(o=>{delete o.status;delete o.note;
+  orders.forEach(o=>{delete o.status;
+    if(!D.stocks[o.code]){o.status='nodata';return;}
     if(o.fill){if(o.fill.date<D.dates[0])pre.push(o);else (byDate[o.fill.date]=byDate[o.fill.date]||[]).push(o);return;}
     if(o.rejected){return;}
     const d=o.ts.slice(0,10);let i=-1;
@@ -500,12 +547,12 @@ function runAccount(){
       let q=o.fill?o.fill.qty:o.qty;
       if(!o.fill){const power=cash+(S.margin?2.3*Math.max(0,equityAt(Math.max(0,t))):0);const maxQ=Math.floor(power/(px*(1+COM))/lot)*lot;if(q>maxQ){q=maxQ;o.note='資金不足のため'+q+'株に減らして約定';}if(q<=0){o.rejected='資金不足で約定できませんでした';delete o.note;changed=true;return;}}
       cash-=q*px*(1+COM);p.cost+=q*px;p.qty+=q;if(o.stop!=null)p.stop=o.stop;if(o.tp!=null)p.tp=o.tp;pos[o.code]=p;
-      if(!o.fill){o.fill={date,px,qty:q};changed=true;}o.status='filled';trades++;
+      if(!o.fill){o.fill={date,px,qty:q};if(!D.stocks[o.code].hist)o.fill.approx=true;changed=true;}o.status='filled';trades++;
     } else {
       let q=o.fill?o.fill.qty:Math.min(o.qty,p.qty);
       if(q<=0){if(!o.fill){o.rejected='持っていない銘柄のため売れませんでした';changed=true;}return;}
       const avg=p.cost/p.qty;const pnl=q*(px-avg)-q*px*COM;cash+=q*px*(1-COM);realized+=pnl;p.cost-=q*avg;p.qty-=q;if(p.qty<=0)delete pos[o.code];else pos[o.code]=p;
-      if(!o.fill){o.fill={date,px,qty:q,pnl};changed=true;}else if(o.fill.pnl==null){o.fill.pnl=pnl;}o.status='filled';trades++;
+      if(!o.fill){o.fill={date,px,qty:q,pnl};if(!D.stocks[o.code].hist)o.fill.approx=true;changed=true;}else if(o.fill.pnl==null){o.fill.pnl=pnl;}o.status='filled';trades++;
     }
   }
   pre.sort((a,b)=>a.fill.date.localeCompare(b.fill.date)).forEach(o=>apply(o,o.fill.px,0,o.fill.date));
@@ -526,7 +573,7 @@ function runAccount(){
     eq[t]=v;
   }
   if(changed)save();
-  const n=D.dates.length-1;const positions=Object.keys(pos).map(code=>{const p=pos[code];const st=D.stocks[code];const avg=p.cost/p.qty;return {code,name:st.name,qty:p.qty,avg,px:st.c[n],pnl:p.qty*(st.c[n]-avg),stop:p.stop,tp:p.tp,today:p.qty*(st.c[n]-st.c[n-1])};});
+  const n=D.dates.length-1;const positions=Object.keys(pos).map(code=>{const p=pos[code];const st=D.stocks[code];const avg=p.cost/p.qty;return {code,name:st.name,qty:p.qty,avg,px:st.c[n],pnl:p.qty*(st.c[n]-avg),stop:p.stop,tp:p.tp,today:p.qty*(st.c[n]-st.c[n-1]),approx:!st.hist};});
   let peak=0,mdd=0;eq.forEach(v=>{peak=Math.max(peak,v);mdd=Math.max(mdd,1-v/peak);});
   const firstTrade=orders.find(o=>o.fill&&o.side==='buy');
   return {eq,cash,positions,realized,pending:pend,ruinAt,trades,mdd,firstDate:firstTrade?firstTrade.fill.date:null,final:eq[n]};
@@ -553,21 +600,39 @@ function sparkSvg(arr,color,base){
   const x=i=>i/(arr.length-1||1)*w,y=v=>h-2-(v-lo)/rng*(h-4);
   let d='';arr.forEach((v,i)=>{d+=(i?'L':'M')+x(i).toFixed(1)+','+y(v).toFixed(1)+' ';});
   const svg=svgEl('svg',{viewBox:'0 0 '+w+' '+h,class:'spark',preserveAspectRatio:'none','aria-hidden':'true'});
-  let area=d+'L'+w+','+h+' L0,'+h+' Z';svg.appendChild(svgEl('path',{d:area,fill:color,opacity:.12}));
+  svg.appendChild(svgEl('path',{d:d+'L'+w+','+h+' L0,'+h+' Z',fill:color,opacity:.12}));
   if(base!=null)svg.appendChild(svgEl('line',{x1:0,x2:w,y1:y(base),y2:y(base),stroke:'var(--line)','stroke-dasharray':'2 2','vector-effect':'non-scaling-stroke'}));
   svg.appendChild(svgEl('path',{d:d.trim(),fill:'none',stroke:color,'stroke-width':1.6,'vector-effect':'non-scaling-stroke','stroke-linejoin':'round'}));
   const last=arr.length-1;svg.appendChild(svgEl('circle',{cx:x(last),cy:y(arr[last]),r:2.2,fill:color}));
   return svg;
 }
+function sparkOf(code){const s=D.stocks[code];if(s&&s.hist)return s.c.slice(-20);const A=D.all[code];return A&&A.s&&A.s.length>1?A.s:null;}
+
+/* ========== 検索 ========== */
+function searchCodes(q){
+  const t=normText(q);if(!t)return [];const out=[];const isNum=/^\d+$/.test(t);
+  for(const code in NAMES){const e=NAMES[code];let score=0;if(isNum){if(code.startsWith(t))score=code===t?3:2;}else{if(e.norm.startsWith(t))score=2;else if(e.norm.includes(t))score=1;}if(score){out.push({code,score,liq:isLiquid(code)?1:0});if(out.length>400)break;}}
+  out.sort((a,b)=>b.score-a.score||b.liq-a.liq||((D.all[b.code].mc||0)-(D.all[a.code].mc||0)));return out.slice(0,30).map(x=>x.code);
+}
+function attachSearch(inp,list,onPick){
+  let active=-1,items=[];
+  const render=()=>{items=searchCodes(inp.value);list.innerHTML='';if(!inp.value.trim()){list.classList.remove('open');return;}if(!items.length){list.innerHTML='<div class="none">見つかりません（コードは4桁、社名は一部でも可）</div>';list.classList.add('open');return;}
+    items.forEach((code,i)=>{const A=D.all[code];const b=document.createElement('button');b.type='button';b.className=i===active?'active':'';b.innerHTML='<span class="nm">'+A.n+'</span><span class="px num '+cls(A.r1)+'">'+fmtPx(A.c)+' '+pct(A.r1)+'</span><span class="cd">'+code+'・'+A.m+'・'+A.sec+'</span><span class="cd" style="text-align:right">'+oku(A.mc)+'</span>';b.addEventListener('mousedown',e=>e.preventDefault());b.addEventListener('click',()=>{pick(code);});list.appendChild(b);});list.classList.add('open');};
+  const pick=code=>{inp.value='';list.classList.remove('open');active=-1;onPick(code);};
+  inp.addEventListener('input',()=>{active=-1;render();});inp.addEventListener('focus',render);inp.addEventListener('blur',()=>setTimeout(()=>list.classList.remove('open'),150));
+  inp.addEventListener('keydown',e=>{if(e.key==='ArrowDown'){active=Math.min(items.length-1,active+1);render();e.preventDefault();}else if(e.key==='ArrowUp'){active=Math.max(0,active-1);render();e.preventDefault();}else if(e.key==='Enter'){if(items.length){pick(items[active<0?0:active]);}e.preventDefault();}else if(e.key==='Escape'){list.classList.remove('open');}});
+}
 
 /* ========== 描画: ティッカー・見出し ========== */
 function renderTape(){
-  const n=D.dates.length-1;const items=Object.values(D.stocks).map(s=>{const r=IND[s.code].ret1;return '<span>'+s.name+'<b>'+fmtPx(s.c[n])+'</b><b class="'+(r>0?'u':r<0?'d':'')+'">'+pct(r)+'</b></span>';}).join('');
+  const held=new Set(ACC?ACC.positions.map(p=>p.code):[]);const codes=Object.keys(D.all).filter(c=>!held.has(c)).sort((a,b)=>(D.all[b].mc||0)-(D.all[a].mc||0)).slice(0,30);
+  const list=[...held].concat(codes);
+  const items=list.map(code=>{const A=D.all[code];if(!A)return '';return '<span>'+A.n+'<b>'+fmtPx(A.c)+'</b><b class="'+(A.r1>0?'u':A.r1<0?'d':'')+'">'+pct(A.r1)+'</b></span>';}).join('');
   $('tapeInner').innerHTML=items+items;
 }
 function renderHeader(){
-  const n=D.dates.length-1;$('metaDate').textContent=isoJa(D.dates[n],true);$('metaUpd').textContent=(D.updated||'').replace('T',' ').slice(0,16);$('metaGoal').textContent=man(store.settings.goal)+'円';
-  if(D.snapshot){$('snapBanner').hidden=false;$('snapDate').textContent=isoJa(D.dates[n],true)+'終値';}
+  $('metaDate').textContent=isoJa(D.date,true);$('metaUpd').textContent=(D.updated||'').replace('T',' ').slice(0,16);$('metaGoal').textContent=man(store.settings.goal)+'円';$('metaCount').textContent=Object.keys(D.all).length.toLocaleString('ja-JP');
+  if(D.snapshot){$('snapBanner').hidden=false;$('snapDate').textContent=isoJa(D.date,true)+'終値';}
 }
 
 /* ========== 描画: 口座 ========== */
@@ -594,12 +659,12 @@ function renderAccount(){
 function renderPositions(){
   const tb=$('posTbl').querySelector('tbody');tb.innerHTML='';const A=ACC;
   $('posEmpty').hidden=A.positions.length>0;$('posTbl').hidden=A.positions.length===0;
-  A.positions.sort((a,b)=>b.qty*b.px-a.qty*a.px).forEach(p=>{const tr=document.createElement('tr');const r=p.pnl/(p.qty*p.avg);
-    tr.innerHTML='<td class="name"><b>'+p.name+'</b><span class="sub">'+p.code+'・'+D.stocks[p.code].sector+'</span></td><td class="num">'+p.qty.toLocaleString('ja-JP')+'</td><td class="num">'+fmtPx(p.avg)+'</td><td class="num">'+fmtPx(p.px)+'</td><td class="num '+cls(p.today)+'">'+syen(p.today)+'</td><td class="num '+cls(p.pnl)+'">'+syen(p.pnl)+'<span class="sub">'+pct(r)+'</span></td><td class="num">'+(p.stop!=null?'−'+p.stop+'%':'—')+' ／ '+(p.tp!=null?'+'+p.tp+'%':'—')+'</td><td><span class="rowbtns"><button type="button" class="btn sm" data-sell="'+p.code+'">売る</button><button type="button" class="btn sm" data-rule="'+p.code+'">ルール</button></span></td>';
+  A.positions.sort((a,b)=>b.qty*b.px-a.qty*a.px).forEach(p=>{const tr=document.createElement('tr');const r=p.pnl/(p.qty*p.avg);const s=info(p.code);
+    tr.innerHTML='<td class="name"><b>'+p.name+'</b><span class="sub">'+p.code+'・'+(s?s.sector:'')+(p.approx?'・概算':'')+'</span></td><td class="num">'+p.qty.toLocaleString('ja-JP')+'</td><td class="num">'+fmtPx(p.avg)+'</td><td class="num">'+fmtPx(p.px)+'</td><td class="num '+cls(p.today)+'">'+syen(p.today)+'</td><td class="num '+cls(p.pnl)+'">'+syen(p.pnl)+'<span class="sub">'+pct(r)+'</span></td><td class="num">'+(p.stop!=null?'−'+p.stop+'%':'—')+' ／ '+(p.tp!=null?'+'+p.tp+'%':'—')+'</td><td><span class="rowbtns"><button type="button" class="btn sm" data-sell="'+p.code+'">売る</button><button type="button" class="btn sm" data-rule="'+p.code+'">ルール</button></span></td>';
     tb.appendChild(tr);});
   tb.querySelectorAll('[data-sell]').forEach(b=>b.addEventListener('click',()=>openDrawer(b.dataset.sell,'sell')));
   tb.querySelectorAll('[data-rule]').forEach(b=>b.addEventListener('click',()=>openDrawer(b.dataset.rule,'rule')));
-  const pl=$('pendList');pl.innerHTML='';A.pending.forEach(o=>{const d=document.createElement('div');d.className='pend';const st=D.stocks[o.code];d.innerHTML='<span class="mark gold">約定待ち</span><b>'+st.name+'</b><span>'+(o.side==='buy'?'買い':o.side==='sell'?'売り':'ルール変更')+(o.side==='rule'?'':' '+o.qty+'株')+'</span><span class="muted small">'+isoJa(o.ts.slice(0,10),false)+'注文 → 次の営業日の始値で約定</span><button type="button" class="btn sm x" data-cancel="'+o.id+'">取り消す</button>';pl.appendChild(d);});
+  const pl=$('pendList');pl.innerHTML='';A.pending.forEach(o=>{const d=document.createElement('div');d.className='pend';const s=info(o.code);d.innerHTML='<span class="mark gold">約定待ち</span><b>'+(s?s.name:o.code)+'</b><span>'+(o.side==='buy'?'買い':o.side==='sell'?'売り':'ルール変更')+(o.side==='rule'?'':' '+o.qty+'株')+'</span><span class="muted small">'+isoJa(o.ts.slice(0,10),false)+'注文 → 次の営業日の始値で約定</span><button type="button" class="btn sm x" data-cancel="'+o.id+'">取り消す</button>';pl.appendChild(d);});
   pl.querySelectorAll('[data-cancel]').forEach(b=>b.addEventListener('click',()=>{store.orders=store.orders.filter(o=>o.id!==+b.dataset.cancel);save();toast('注文を取り消しました');recalc();}));
 }
 
@@ -609,9 +674,9 @@ function renderLeague(){
   const L=LEAGUE;const tb=$('lbTbl').querySelector('tbody');tb.innerHTML='';
   $('leagueStart').value=D.dates[L.s];$('leagueStart').min=D.dates[0];$('leagueStart').max=D.dates[Math.max(0,D.dates.length-2)];
   $('leagueNote').textContent=isoJa(D.dates[L.s],true)+'〜'+isoJa(D.dates[L.e],false)+'・'+(L.e-L.s)+'営業日';
-  const medal=['1位','2位','3位'];
+  const medal=['1位','2位','3位'];const nameOf=c=>{const s=info(c);return s?s.name:c;};
   L.rows.forEach(r=>{const tr=document.createElement('tr');if(r.bot.id==='me')tr.className='me';tr.dataset.id=r.bot.id;const pnl=r.final-START;
-    const holdTxt=r.bot.id==='me'?(r.holding.length?r.holding.map(c=>D.stocks[c].name).join('・'):'現金のまま'):r.ruined?'退場':(r.holding.length?r.holding.map(c=>D.stocks[c].name).join('・'):'現金');
+    const holdTxt=r.bot.id==='me'?(r.holding.length?r.holding.map(nameOf).join('・'):'現金のまま'):r.ruined?'退場':(r.holding.length?r.holding.map(nameOf).join('・'):'現金');
     tr.innerHTML='<td class="medal">'+(r.rank<=3?medal[r.rank-1]:r.rank+'位')+'</td><td class="who"><span class="who-in">'+avatarHtml(r.bot)+'<span><span class="nm">'+r.bot.name+'</span><span class="mt">'+r.bot.motto+'</span></span></span></td><td class="num">'+yen(r.final)+'</td><td class="num '+cls(pnl)+'">'+pct(pnl/START)+'</td><td class="num">'+(r.mdd>0.0005?'−':'')+(r.mdd*100).toFixed(1)+'%</td><td class="sp"><div></div></td><td class="hold">'+holdTxt+'</td>';
     tr.querySelector('.sp div').appendChild(sparkSvg(r.eq.slice(-30),r.bot.col,START));
     tr.addEventListener('click',()=>{ui.focus=ui.focus===r.bot.id?'me':r.bot.id;renderRace();});tb.appendChild(tr);});
@@ -644,61 +709,94 @@ function renderRace(){
 }
 
 /* ========== 描画: きょうの注目 ========== */
-function stockBtn(code,extra){const s=D.stocks[code];const b=document.createElement('button');b.type='button';b.innerHTML=s.name+(extra!=null?'<b>'+extra+'</b>':'');b.addEventListener('click',()=>openDrawer(code,'buy'));return b;}
+function stockBtn(code,extra){const A=D.all[code];const b=document.createElement('button');b.type='button';b.innerHTML=A.n+(extra!=null?'<b>'+extra+'</b>':'');b.addEventListener('click',()=>openDrawer(code,'buy'));return b;}
 function renderToday(){
-  const n=D.dates.length-1;const codes=Object.keys(D.stocks);$('todayHint').textContent=isoJa(D.dates[n],true)+'の終値で';
-  const byRet=codes.slice().sort((a,b)=>IND[b].ret1-IND[a].ret1);const mv=$('movers');mv.innerHTML='';
-  byRet.slice(0,3).concat(byRet.slice(-3)).forEach(code=>{const s=D.stocks[code],r=IND[code].ret1;const b=document.createElement('button');b.type='button';b.className='mv';b.innerHTML='<div class="nm">'+s.name+'</div><div class="pc num '+cls(r)+'">'+pct(r)+'</div><div class="cd num">'+code+'・'+fmtPx(s.c[n])+'円</div><div class="sp"></div>';b.querySelector('.sp').appendChild(sparkSvg(s.c.slice(-20),r>=0?'var(--up)':'var(--down)'));b.addEventListener('click',()=>openDrawer(code,'buy'));mv.appendChild(b);});
+  const liquid=Object.keys(D.all).filter(isLiquid);const pool=liquid.length>=30?liquid:Object.keys(D.all);
+  $('todayHint').textContent=isoJa(D.date,true)+'の終値で';
+  $('todayScope').textContent=liquid.length>=30?'時価総額100億円以上・売買代金1億円/日以上の'+liquid.length.toLocaleString('ja-JP')+'銘柄から。小型株は銘柄ボードの「規模」で切り替え':'';
+  const A=c=>D.all[c];
+  const byRet=pool.filter(c=>A(c).r1!=null).sort((a,b)=>A(b).r1-A(a).r1);const mv=$('movers');mv.innerHTML='';
+  byRet.slice(0,3).concat(byRet.slice(-3)).forEach(code=>{const s=A(code),r=s.r1;const b=document.createElement('button');b.type='button';b.className='mv';b.innerHTML='<div class="nm">'+s.n+'</div><div class="pc num '+cls(r)+'">'+pct(r)+'</div><div class="cd num">'+code+'・'+fmtPx(s.c)+'円</div><div class="sp"></div>';const sp=sparkOf(code);if(sp)b.querySelector('.sp').appendChild(sparkSvg(sp,r>=0?'var(--up)':'var(--down)'));b.addEventListener('click',()=>openDrawer(code,'buy'));mv.appendChild(b);});
   const sig=$('sigs');sig.innerHTML='';
+  const xd=c=>A(c).x?A(c).x[1]:null;
   const groups=[
-    {h:'ゴールデンクロス（3日以内）',why:'5日線が25日線を上抜けた。上向きに転じたサイン',list:codes.filter(c=>IND[c].cross&&IND[c].cross.type==='GC'&&IND[c].cross.days<=3),ex:c=>IND[c].cross.days===0?'きょう':IND[c].cross.days+'日前'},
-    {h:'デッドクロス（3日以内）',why:'5日線が25日線を下抜けた。勢いが切れたサイン',list:codes.filter(c=>IND[c].cross&&IND[c].cross.type==='DC'&&IND[c].cross.days<=3),ex:c=>IND[c].cross.days===0?'きょう':IND[c].cross.days+'日前'},
-    {h:'60日高値を更新',why:'過去3か月で最も高い値で引けた',list:codes.filter(c=>D.stocks[c].c[n]>=IND[c].hi60*0.999),ex:c=>pct(IND[c].ret60)+'/3か月'},
-    {h:'出来高が急増（平均の2倍超）',why:'何かが起きている。材料を確かめたい',list:codes.filter(c=>IND[c].volr!=null&&IND[c].volr>=2).sort((a,b)=>IND[b].volr-IND[a].volr),ex:c=>'×'+IND[c].volr.toFixed(1)},
-    {h:'売られすぎ（RSI 30以下）',why:'短期的に下げすぎ。逆張りの候補',list:codes.filter(c=>IND[c].rsi<=30).sort((a,b)=>IND[a].rsi-IND[b].rsi),ex:c=>'RSI '+IND[c].rsi.toFixed(0)},
-    {h:'買われすぎ（RSI 70以上）',why:'短期的に上げすぎ。利確や見送りの目安',list:codes.filter(c=>IND[c].rsi>=70).sort((a,b)=>IND[b].rsi-IND[a].rsi),ex:c=>'RSI '+IND[c].rsi.toFixed(0)},
+    {h:'ゴールデンクロス（3日以内）',why:'5日線が25日線を上抜けた。上向きに転じたサイン',list:pool.filter(c=>A(c).x&&A(c).x[0]==='GC'&&A(c).x[1]<=3).sort((a,b)=>xd(a)-xd(b)||(A(b).mc||0)-(A(a).mc||0)),ex:c=>xd(c)===0?'きょう':xd(c)+'日前'},
+    {h:'デッドクロス（3日以内）',why:'5日線が25日線を下抜けた。勢いが切れたサイン',list:pool.filter(c=>A(c).x&&A(c).x[0]==='DC'&&A(c).x[1]<=3).sort((a,b)=>xd(a)-xd(b)||(A(b).mc||0)-(A(a).mc||0)),ex:c=>xd(c)===0?'きょう':xd(c)+'日前'},
+    {h:'60日高値を更新',why:'過去3か月で最も高い値で引けた',list:pool.filter(c=>A(c).hi!=null&&A(c).hi>=0.999).sort((a,b)=>(A(b).r60||0)-(A(a).r60||0)),ex:c=>pct(A(c).r60)+'/3か月'},
+    {h:'出来高が急増（平均の2倍超）',why:'何かが起きている。材料を確かめたい',list:pool.filter(c=>A(c).vr!=null&&A(c).vr>=2).sort((a,b)=>A(b).vr-A(a).vr),ex:c=>'×'+A(c).vr.toFixed(1)},
+    {h:'売られすぎ（RSI 30以下）',why:'短期的に下げすぎ。逆張りの候補',list:pool.filter(c=>A(c).rsi!=null&&A(c).rsi<=30).sort((a,b)=>A(a).rsi-A(b).rsi),ex:c=>'RSI '+A(c).rsi.toFixed(0)},
+    {h:'買われすぎ（RSI 70以上）',why:'短期的に上げすぎ。利確や見送りの目安',list:pool.filter(c=>A(c).rsi!=null&&A(c).rsi>=70).sort((a,b)=>A(b).rsi-A(a).rsi),ex:c=>'RSI '+A(c).rsi.toFixed(0)},
   ];
-  groups.forEach(g=>{const d=document.createElement('div');d.className='sig';d.innerHTML='<h3>'+g.h+' <span class="cnt">'+g.list.length+'銘柄</span></h3><div class="why">'+g.why+'</div><div class="list"></div>';const l=d.querySelector('.list');if(!g.list.length){l.innerHTML='<span class="none">きょうは該当なし</span>';}g.list.slice(0,8).forEach(c=>l.appendChild(stockBtn(c,g.ex(c))));sig.appendChild(d);});
+  groups.forEach(g=>{const d=document.createElement('div');d.className='sig';d.innerHTML='<h3>'+g.h+' <span class="cnt">'+g.list.length.toLocaleString('ja-JP')+'銘柄</span></h3><div class="why">'+g.why+'</div><div class="list"></div>';const l=d.querySelector('.list');if(!g.list.length){l.innerHTML='<span class="none">きょうは該当なし</span>';}g.list.slice(0,8).forEach(c=>l.appendChild(stockBtn(c,g.ex(c))));if(g.list.length>8){const more=document.createElement('button');more.type='button';more.textContent='ボードで全部見る';more.addEventListener('click',()=>{ui.group=g.board;ui.more=0;renderBoard();$('h-board').scrollIntoView({behavior:'smooth'});});l.appendChild(more);}sig.appendChild(d);});
+  groups[0].board='gc';groups[1].board='dc';groups[2].board='hi';groups[3].board='vol';groups[4].board='rsiLo';groups[5].board='rsiHi';
 }
 
 /* ========== 描画: 銘柄ボード ========== */
+const BOARDS=[['cand','候補40'],['held','保有中'],['up','上昇率'],['down','下落率'],['vol','出来高急増'],['hi','60日高値'],['gc','ゴールデンクロス'],['dc','デッドクロス'],['rsiLo','売られすぎ'],['rsiHi','買われすぎ'],['score','バリュー'],['mc','時価総額']];
 function renderBoard(){
-  const n=D.dates.length-1;const held=new Set(ACC.positions.map(p=>p.code));
+  const held=new Set(ACC.positions.map(p=>p.code));const A=c=>D.all[c];
   document.querySelectorAll('#groupChips .chip').forEach(c=>c.setAttribute('aria-pressed',c.dataset.g===ui.group));
-  let codes=Object.keys(D.stocks).filter(c=>ui.group==='all'||(ui.group==='held'?held.has(c):D.stocks[c].group===ui.group));
-  const key=ui.sort;codes.sort((a,b)=>{if(key==='name')return a.localeCompare(b);if(key==='score')return ((D.stocks[b].meta.score||0)-(D.stocks[a].meta.score||0));if(key==='volr')return ((IND[b].volr||0)-(IND[a].volr||0));return (IND[b][key]||0)-(IND[a][key]||0);});
+  $('mktSel').value=ui.mkt;$('secSel').value=ui.sec;$('liqSel').value=ui.liq;
+  let codes=Object.keys(D.all);
+  if(ui.group==='cand')codes=D.cand.filter(c=>D.all[c]);else if(ui.group==='held')codes=codes.filter(c=>held.has(c));
+  else{if(ui.liq==='1'&&D.hasAll)codes=codes.filter(isLiquid);}
+  if(ui.mkt)codes=codes.filter(c=>A(c).m===ui.mkt);if(ui.sec)codes=codes.filter(c=>A(c).sec===ui.sec);
+  const g=ui.group;const v=(c,k)=>A(c)[k]==null?-Infinity:A(c)[k];
+  if(g==='up')codes=codes.filter(c=>A(c).r1!=null).sort((a,b)=>v(b,'r1')-v(a,'r1'));
+  else if(g==='down')codes=codes.filter(c=>A(c).r1!=null).sort((a,b)=>v(a,'r1')-v(b,'r1'));
+  else if(g==='vol')codes=codes.filter(c=>A(c).vr!=null&&A(c).vr>=1.5).sort((a,b)=>v(b,'vr')-v(a,'vr'));
+  else if(g==='hi')codes=codes.filter(c=>A(c).hi!=null&&A(c).hi>=0.999).sort((a,b)=>v(b,'r60')-v(a,'r60'));
+  else if(g==='gc')codes=codes.filter(c=>A(c).x&&A(c).x[0]==='GC'&&A(c).x[1]<=5).sort((a,b)=>A(a).x[1]-A(b).x[1]||v(b,'mc')-v(a,'mc'));
+  else if(g==='dc')codes=codes.filter(c=>A(c).x&&A(c).x[0]==='DC'&&A(c).x[1]<=5).sort((a,b)=>A(a).x[1]-A(b).x[1]||v(b,'mc')-v(a,'mc'));
+  else if(g==='rsiLo')codes=codes.filter(c=>A(c).rsi!=null&&A(c).rsi<=35).sort((a,b)=>v(a,'rsi')-v(b,'rsi'));
+  else if(g==='rsiHi')codes=codes.filter(c=>A(c).rsi!=null&&A(c).rsi>=65).sort((a,b)=>v(b,'rsi')-v(a,'rsi'));
+  else if(g==='score')codes=codes.filter(c=>A(c).score!=null).sort((a,b)=>v(b,'score')-v(a,'score'));
+  else if(g==='mc')codes=codes.sort((a,b)=>v(b,'mc')-v(a,'mc'));
+  else if(g==='cand'){const order={value:0,momentum:1,highvol:2,large:3};codes.sort((a,b)=>order[D.stocks[a].group]-order[D.stocks[b].group]||a.localeCompare(b));}
+  else codes.sort((a,b)=>v(b,'mc')-v(a,'mc'));
+  const total=codes.length;const show=codes.slice(0,40+ui.more*40);
+  $('boardHint').textContent=total.toLocaleString('ja-JP')+'銘柄'+(show.length<total?'（'+show.length+'件を表示）':'')+'・押すと値動きと注文画面が開く';
+  $('boardMore').hidden=show.length>=total;
   const bd=$('board');bd.innerHTML='';
-  codes.forEach(code=>{const s=D.stocks[code],I=IND[code];const b=document.createElement('button');b.type='button';b.className='stock'+(held.has(code)?' held':'');
-    const tags=[];if(held.has(code))tags.push('<span class="mark hold">保有</span>');if(I.cross&&I.cross.days<=3)tags.push('<span class="mark '+(I.cross.type==='GC'?'up':'dn')+'">'+(I.cross.type==='GC'?'GC':'DC')+'</span>');if(s.c[n]>=I.hi60*0.999)tags.push('<span class="mark up">高値</span>');if(I.volr>=2)tags.push('<span class="mark gold">出来高</span>');if(I.rsi<=30)tags.push('<span class="mark dn">RSI'+I.rsi.toFixed(0)+'</span>');if(I.rsi>=70)tags.push('<span class="mark up">RSI'+I.rsi.toFixed(0)+'</span>');
-    b.innerHTML='<div class="nm">'+s.name+'</div><div class="cd">'+code+'・'+GROUPS[s.group]+'</div><div class="px num">'+fmtPx(s.c[n])+'</div><div></div><div class="pc num '+cls(I.ret1)+'">'+pct(I.ret1)+'</div><div class="sp"></div><div class="tags">'+tags.join('')+'</div>';
-    b.querySelector('.sp').appendChild(sparkSvg(s.c.slice(-30),I.ret20>=0?'var(--up)':'var(--down)'));b.addEventListener('click',()=>openDrawer(code,held.has(code)?'buy':'buy'));bd.appendChild(b);});
+  if(!show.length){bd.innerHTML='<p class="empty">該当する銘柄がありません。</p>';return;}
+  show.forEach(code=>{const s=A(code);const I=indOf(code);const b=document.createElement('button');b.type='button';b.className='stock'+(held.has(code)?' held':'');
+    const tags=[];if(held.has(code))tags.push('<span class="mark hold">保有</span>');if(D.stocks[code]&&D.stocks[code].group)tags.push('<span class="mark hold">'+GROUPS[D.stocks[code].group]+'</span>');if(I.cross&&I.cross.days<=3)tags.push('<span class="mark '+(I.cross.type==='GC'?'up':'dn')+'">'+I.cross.type+'</span>');if(s.hi!=null&&s.hi>=0.999)tags.push('<span class="mark up">高値</span>');if(s.vr>=2)tags.push('<span class="mark gold">出来高</span>');if(s.rsi!=null&&s.rsi<=30)tags.push('<span class="mark dn">RSI'+s.rsi.toFixed(0)+'</span>');if(s.rsi!=null&&s.rsi>=70)tags.push('<span class="mark up">RSI'+s.rsi.toFixed(0)+'</span>');
+    const sub=g==='score'?'スコア '+s.score:g==='mc'?oku(s.mc):g==='vol'?'出来高×'+(s.vr||0).toFixed(1):g==='hi'?'3か月 '+pct(s.r60):s.m;
+    b.innerHTML='<div class="nm">'+s.n+'</div><div class="cd">'+code+'・'+sub+'</div><div class="px num">'+fmtPx(s.c)+'</div><div></div><div class="pc num '+cls(s.r1)+'">'+pct(s.r1)+'</div><div class="sp"></div><div class="tags">'+tags.join('')+'</div>';
+    const sp=sparkOf(code);if(sp)b.querySelector('.sp').appendChild(sparkSvg(sp,(s.r20==null?s.r1:s.r20)>=0?'var(--up)':'var(--down)'));b.addEventListener('click',()=>openDrawer(code,'buy'));bd.appendChild(b);});
 }
 
 /* ========== 描画: 取引履歴 ========== */
 function renderLog(){
   const tb=$('logTbl').querySelector('tbody');tb.innerHTML='';const list=store.orders.slice().sort((a,b)=>b.ts.localeCompare(a.ts)||b.id-a.id);
   $('logEmpty').hidden=list.length>0;$('logTbl').hidden=list.length===0;$('logHint').textContent=list.length?list.length+'件':'';
-  list.forEach(o=>{const st=D.stocks[o.code];const tr=document.createElement('tr');const side=o.side==='buy'?'<span class="mark up">買い</span>':o.side==='sell'?'<span class="mark dn">'+(o.auto?o.auto:'売り')+'</span>':'<span class="mark hold">ルール</span>';
+  list.forEach(o=>{const st=info(o.code);const tr=document.createElement('tr');const side=o.side==='buy'?'<span class="mark up">買い</span>':o.side==='sell'?'<span class="mark dn">'+(o.auto?o.auto:'売り')+'</span>':'<span class="mark hold">ルール</span>';
     let fillTxt,amt='',pnl='';
     if(o.rejected){fillTxt='<span class="mark hold">不成立</span><span class="sub">'+o.rejected+'</span>';}
-    else if(o.fill){fillTxt=o.side==='rule'?isoShort(o.fill.date)+'から':'<span class="num">'+fmtPx(o.fill.px)+'</span><span class="sub">'+isoShort(o.fill.date)+(o.mode==='close'?'終値':o.auto?'':'始値')+(o.note?'・'+o.note:'')+'</span>';amt=o.side==='rule'?'':yen(o.fill.px*o.fill.qty);if(o.fill.pnl!=null)pnl='<span class="'+cls(o.fill.pnl)+'">'+syen(o.fill.pnl)+'</span>';}
+    else if(o.status==='nodata'){fillTxt='<span class="mark hold">データ待ち</span>';}
+    else if(o.fill){fillTxt=o.side==='rule'?isoShort(o.fill.date)+'から':'<span class="num">'+fmtPx(o.fill.px)+'</span><span class="sub">'+isoShort(o.fill.date)+(o.mode==='close'?'終値':o.auto?'':'始値')+(o.fill.approx?'・概算':'')+(o.note?'・'+o.note:'')+'</span>';amt=o.side==='rule'?'':yen(o.fill.px*o.fill.qty);if(o.fill.pnl!=null)pnl='<span class="'+cls(o.fill.pnl)+'">'+syen(o.fill.pnl)+'</span>';}
     else fillTxt='<span class="mark gold">約定待ち</span>';
-    const ruleTxt=o.side==='rule'?'損切り '+(o.stop!=null?'−'+o.stop+'%':'無し')+' ／ 利確 '+(o.tp!=null?'+'+o.tp+'%':'無し'):(o.stop!=null||o.tp!=null?'<span class="sub">損切り'+(o.stop!=null?'−'+o.stop+'%':'無し')+'・利確'+(o.tp!=null?'+'+o.tp+'%':'無し')+'</span>':'');
-    tr.innerHTML='<td class="num">'+isoJa(o.ts.slice(0,10),true)+'</td><td>'+(st?st.name:o.code)+'<span class="sub">'+o.code+'</span></td><td>'+side+(ruleTxt?'<span class="sub">'+(o.side==='rule'?ruleTxt:'')+'</span>':'')+'</td><td class="num">'+(o.side==='rule'?'—':(o.fill?o.fill.qty:o.qty).toLocaleString('ja-JP'))+'</td><td class="num">'+fillTxt+'</td><td class="num">'+amt+'</td><td class="num">'+pnl+'</td><td>'+(!o.fill&&!o.rejected?'<button type="button" class="btn sm" data-cancel="'+o.id+'">取消</button>':'')+'</td>';
+    const ruleTxt=o.side==='rule'?'損切り '+(o.stop!=null?'−'+o.stop+'%':'無し')+' ／ 利確 '+(o.tp!=null?'+'+o.tp+'%':'無し'):(o.stop!=null||o.tp!=null?'損切り'+(o.stop!=null?'−'+o.stop+'%':'無し')+'・利確'+(o.tp!=null?'+'+o.tp+'%':'無し'):'');
+    tr.innerHTML='<td class="num">'+isoJa(o.ts.slice(0,10),true)+'</td><td>'+(st?st.name:o.code)+'<span class="sub">'+o.code+'</span></td><td>'+side+(ruleTxt?'<span class="sub">'+ruleTxt+'</span>':'')+'</td><td class="num">'+(o.side==='rule'?'—':(o.fill?o.fill.qty:o.qty).toLocaleString('ja-JP'))+'</td><td class="num">'+fillTxt+'</td><td class="num">'+amt+'</td><td class="num">'+pnl+'</td><td>'+(!o.fill&&!o.rejected?'<button type="button" class="btn sm" data-cancel="'+o.id+'">取消</button>':'')+'</td>';
     tb.appendChild(tr);});
   tb.querySelectorAll('[data-cancel]').forEach(b=>b.addEventListener('click',()=>{store.orders=store.orders.filter(o=>o.id!==+b.dataset.cancel);save();toast('注文を取り消しました');recalc();}));
 }
 
 /* ========== 引き出し（詳細と注文） ========== */
-function openDrawer(code,mode){ui.drawer=code;ui.side=mode==='sell'?'sell':mode==='rule'?'rule':'buy';renderDrawer();$('drawer').classList.add('open');$('drawer').setAttribute('aria-hidden','false');$('scrim').classList.add('open');document.body.style.overflow='hidden';}
+function openDrawer(code,mode){
+  if(!D.all[code]&&!D.stocks[code]){toast('この銘柄のデータがありません');return;}
+  ui.drawer=code;ui.side=mode==='sell'?'sell':mode==='rule'?'rule':'buy';$('oQty').dataset.touched='';
+  renderDrawer();$('drawer').classList.add('open');$('drawer').setAttribute('aria-hidden','false');$('scrim').classList.add('open');document.body.style.overflow='hidden';$('drawer').scrollTop=0;
+  if(!D.stocks[code]){ensureHist([code]).then(()=>{if(ui.drawer===code)renderDrawer();});}
+}
 function closeDrawer(){$('drawer').classList.remove('open');$('drawer').setAttribute('aria-hidden','true');$('scrim').classList.remove('open');document.body.style.overflow='';ui.drawer=null;}
 function renderDrawer(){
-  const code=ui.drawer;if(!code)return;const s=D.stocks[code],I=IND[code],n=D.dates.length-1;const p=ACC.positions.find(q=>q.code===code);
-  $('dName').textContent=s.name;$('dSel').value=code;$('dCode').textContent=code+'・'+s.sector+'・'+GROUPS[s.group]+(s.meta.market?'・'+s.meta.market:'');
-  $('dPx').textContent=fmtPx(s.c[n])+'円';const pc=$('dPc');pc.textContent=pct(I.ret1)+'（'+syen(s.c[n]-s.c[n-1])+'）';pc.className='pc num '+cls(I.ret1);$('dDate').textContent=isoJa(D.dates[n],false)+'終値';
-  const kv=[['5日',pct(I.ret5)],['1か月',pct(I.ret20)],['3か月',pct(I.ret60)],['60日高値まで',pct(I.pctHi-1)],['RSI(14)',I.rsi.toFixed(0)],['出来高/20日平均',I.volr!=null?'×'+I.volr.toFixed(1):'—'],['PBR',s.meta.pbr!=null?s.meta.pbr.toFixed(2)+'倍':'—'],['PER',s.meta.per?s.meta.per.toFixed(1)+'倍':'—'],['配当利回り',s.meta.div!=null?(s.meta.div*100).toFixed(1)+'%':'—'],['バリュースコア',s.meta.score!=null?s.meta.score:'—'],['時価総額',s.meta.mc?(s.meta.mc/1e8>=10000?(s.meta.mc/1e12).toFixed(1)+'兆円':Math.round(s.meta.mc/1e8).toLocaleString('ja-JP')+'億円'):'—'],['1日の値動き(SD)',(I.sd*100).toFixed(1)+'%']];
+  const code=ui.drawer;if(!code)return;const s=info(code),I=indOf(code),A=D.all[code]||allFromHist(code);const p=ACC.positions.find(q=>q.code===code);const px=A.c;
+  $('dName').textContent=s.name;$('dCode').textContent=code+'・'+(s.sector||'')+(s.group?'・'+GROUPS[s.group]:'')+(s.market?'・'+s.market:'');
+  $('dPx').textContent=fmtPx(px)+'円';const pc=$('dPc');pc.textContent=pct(A.r1)+'（'+syen(px-px/(1+(A.r1||0)))+'）';pc.className='pc num '+cls(A.r1);$('dDate').textContent=isoJa(A.d||D.date,false)+'終値';
+  const kv=[['5日',pct(A.r5)],['1か月',pct(A.r20)],['3か月',pct(A.r60)],['60日高値まで',A.hi!=null?pct(A.hi-1):'—'],['RSI(14)',A.rsi!=null?A.rsi.toFixed(0):'—'],['出来高/20日平均',A.vr!=null?'×'+A.vr.toFixed(1):'—'],['PBR',A.pbr!=null?A.pbr.toFixed(2)+'倍':'—'],['PER',A.per?A.per.toFixed(1)+'倍':'—'],['配当利回り',A.div!=null?(A.div*100).toFixed(1)+'%':'—'],['バリュースコア',A.score!=null?A.score:'—'],['時価総額',oku(A.mc)],['売買代金/日',A.tv?oku(A.tv):'—']];
   $('dKv').innerHTML=kv.map(([k,v])=>'<div><span class="k">'+k+'</span><span class="v num">'+v+'</span></div>').join('');
-  renderDrawerChart(s,I,p);
+  renderDrawerChart(code,p);
   $('sideBuy').setAttribute('aria-pressed',ui.side==='buy');$('sideSell').setAttribute('aria-pressed',ui.side==='sell');$('sideBuy').textContent='買う';$('sideSell').textContent=p?'売る（'+p.qty+'株保有）':'売る';
   const isRule=ui.side==='rule';$('oQty').parentElement.parentElement.hidden=isRule;$('oFill').parentElement.hidden=isRule;
   $('oQty').step=store.settings.lot;$('oQty').min=store.settings.lot;
@@ -708,27 +806,33 @@ function renderDrawer(){
   $('oSubmit').textContent=isRule?'ルールを更新する':ui.side==='buy'?'買い注文を出す':'売り注文を出す';
   updateEstimate();
 }
-function renderDrawerChart(s,I,p){
-  const box=$('dChart');box.querySelectorAll('svg').forEach(x=>x.remove());const W=Math.max(280,box.clientWidth),H=200,m={l:44,r:14,t:10,b:22};const n=s.c.length-1;const a=Math.max(0,n-59);const k=n-a;
-  const vals=[];for(let t=a;t<=n;t++){vals.push(s.c[t]);if(I.ma25[t]!=null)vals.push(I.ma25[t]);}if(p){vals.push(p.avg);if(p.stop!=null)vals.push(p.avg*(1-p.stop/100));if(p.tp!=null)vals.push(p.avg*(1+p.tp/100));}
+function renderDrawerChart(code,p){
+  const box=$('dChart');box.querySelectorAll('svg,.loading').forEach(x=>x.remove());const s=D.stocks[code];
+  const W=Math.max(280,box.clientWidth),H=200,m={l:44,r:14,t:10,b:22};
+  let c,o,h,l,dates,I,approx=false;
+  if(s){const n=s.c.length-1;const a=Math.max(s.first||0,n-59);c=s.c.slice(a,n+1);dates=D.dates.slice(a,n+1);I=IND[code];I={ma5:I.ma5.slice(a,n+1),ma25:I.ma25.slice(a,n+1)};approx=!s.hist;}
+  else{const A=D.all[code];c=A.s||[A.c];dates=D.dates.slice(-c.length);I={ma5:c.map(()=>null),ma25:c.map(()=>null)};approx=true;const note=document.createElement('p');note.className='loading small muted';note.textContent='日足を読み込み中…';box.appendChild(note);}
+  const k=c.length-1;if(k<1)return;
+  const vals=c.slice();I.ma25.forEach(v=>{if(v!=null)vals.push(v);});if(p){vals.push(p.avg);if(p.stop!=null)vals.push(p.avg*(1-p.stop/100));if(p.tp!=null)vals.push(p.avg*(1+p.tp/100));}
   let lo=Math.min(...vals),hi=Math.max(...vals);const pad=(hi-lo)*0.08||1;lo-=pad;hi+=pad;
   const x=i=>m.l+(W-m.l-m.r)*i/k,y=v=>m.t+(H-m.t-m.b)*(1-(v-lo)/(hi-lo));
-  const svg=svgEl('svg',{viewBox:'0 0 '+W+' '+H,width:W,height:H,role:'img','aria-label':s.name+'の60日チャート'});
+  const svg=svgEl('svg',{viewBox:'0 0 '+W+' '+H,width:W,height:H,role:'img','aria-label':'60日チャート'});
   const step=niceStep(hi-lo,4);for(let v=Math.ceil(lo/step)*step;v<=hi;v+=step){const yy=y(v);svg.appendChild(svgEl('line',{x1:m.l,x2:W-m.r,y1:yy,y2:yy,stroke:'var(--grid)'}));svg.appendChild(svgEl('text',{x:m.l-5,y:yy+4,'text-anchor':'end'},fmtPx(v)));}
-  for(let i=0;i<=k;i+=20)svg.appendChild(svgEl('text',{x:x(i),y:H-6,'text-anchor':i===0?'start':'middle'},isoShort(D.dates[a+i])));
-  const line=(fn,attrs)=>{let d='',started=false;for(let t=a;t<=n;t++){const v=fn(t);if(v==null)continue;d+=(started?'L':'M')+x(t-a).toFixed(1)+','+y(v).toFixed(1)+' ';started=true;}if(started)svg.appendChild(svgEl('path',Object.assign({d:d.trim(),fill:'none','stroke-linejoin':'round'},attrs)));};
-  let area='';for(let t=a;t<=n;t++)area+=(t===a?'M':'L')+x(t-a).toFixed(1)+','+y(s.c[t]).toFixed(1)+' ';area+='L'+x(k)+','+(H-m.b)+' L'+x(0)+','+(H-m.b)+' Z';svg.appendChild(svgEl('path',{d:area,fill:'var(--ink)',opacity:.07}));
-  line(t=>I.ma25[t],{stroke:'var(--b6)','stroke-width':1.2});line(t=>I.ma5[t],{stroke:'var(--b7)','stroke-width':1.2});line(t=>s.c[t],{stroke:'var(--ink)','stroke-width':2});
+  const xt=k<=25?5:20;for(let i=0;i<=k;i+=xt)svg.appendChild(svgEl('text',{x:x(i),y:H-6,'text-anchor':i===0?'start':'middle'},isoShort(dates[i])));
+  const line=(arr,attrs)=>{let d='',started=false;for(let i=0;i<=k;i++){const v=arr[i];if(v==null)continue;d+=(started?'L':'M')+x(i).toFixed(1)+','+y(v).toFixed(1)+' ';started=true;}if(started)svg.appendChild(svgEl('path',Object.assign({d:d.trim(),fill:'none','stroke-linejoin':'round'},attrs)));};
+  let area='';for(let i=0;i<=k;i++)area+=(i?'L':'M')+x(i).toFixed(1)+','+y(c[i]).toFixed(1)+' ';area+='L'+x(k)+','+(H-m.b)+' L'+x(0)+','+(H-m.b)+' Z';svg.appendChild(svgEl('path',{d:area,fill:'var(--ink)',opacity:.07}));
+  line(I.ma25,{stroke:'var(--b6)','stroke-width':1.2});line(I.ma5,{stroke:'var(--b7)','stroke-width':1.2});line(c,{stroke:'var(--ink)','stroke-width':2});
   const hl=(v,label,color)=>{if(v<lo||v>hi)return;const yy=y(v);svg.appendChild(svgEl('line',{x1:m.l,x2:W-m.r,y1:yy,y2:yy,stroke:color,'stroke-dasharray':'4 3'}));const t=svgEl('text',{x:W-m.r,y:yy-4,'text-anchor':'end','class':'lab-ja'},label);t.style.fill=color;svg.appendChild(t);};
   if(p){hl(p.avg,'平均 '+fmtPx(p.avg),'var(--fg)');if(p.stop!=null)hl(p.avg*(1-p.stop/100),'損切り','var(--down)');if(p.tp!=null)hl(p.avg*(1+p.tp/100),'利確','var(--up)');}
-  store.orders.filter(o=>o.code===s.code&&o.fill&&o.fill.px&&o.fill.date>=D.dates[a]).forEach(o=>{const t=idxOf(o.fill.date);if(t<0)return;svg.appendChild(svgEl('circle',{cx:x(t-a),cy:y(o.fill.px),r:4,fill:o.side==='buy'?'var(--up)':'var(--down)',stroke:'var(--surface)','stroke-width':1.5}));});
-  svg.appendChild(svgEl('circle',{cx:x(k),cy:y(s.c[n]),r:3,fill:'var(--ink)'}));
+  store.orders.filter(q=>q.code===code&&q.fill&&q.fill.px&&q.fill.date>=dates[0]).forEach(q=>{const i=dates.indexOf(q.fill.date);if(i<0)return;svg.appendChild(svgEl('circle',{cx:x(i),cy:y(q.fill.px),r:4,fill:q.side==='buy'?'var(--up)':'var(--down)',stroke:'var(--surface)','stroke-width':1.5}));});
+  svg.appendChild(svgEl('circle',{cx:x(k),cy:y(c[k]),r:3,fill:'var(--ink)'}));
+  if(approx&&s){const t=svgEl('text',{x:m.l+4,y:m.t+12,'class':'lab-ja'},'直近'+(k+1)+'日の終値のみ（概算）');t.style.fill='var(--muted)';svg.appendChild(t);}
   box.appendChild(svg);
 }
-function orderPrice(code){const s=D.stocks[code];return s.c[s.c.length-1];}
-function pendingBuy(){return ACC.pending.filter(o=>o.side==='buy').reduce((a,o)=>a+o.qty*orderPrice(o.code),0);}
+function orderPrice(code){return lastPx(code);}
+function pendingBuy(){return ACC.pending.filter(o=>o.side==='buy').reduce((a,o)=>a+o.qty*(orderPrice(o.code)||0),0);}
 function buyingPower(){const S=store.settings;return ACC.cash+(S.margin?2.3*Math.max(0,ACC.final):0)-pendingBuy();}
-function maxQty(code){const S=store.settings;const px=orderPrice(code);return Math.max(0,Math.floor(buyingPower()/(px*(1+S.com/100)*1.01)/S.lot)*S.lot);}
+function maxQty(code){const S=store.settings;const px=orderPrice(code);if(!px)return 0;return Math.max(0,Math.floor(buyingPower()/(px*(1+S.com/100)*1.01)/S.lot)*S.lot);}
 function updateEstimate(){
   const code=ui.drawer;if(!code)return;const S=store.settings;const px=orderPrice(code);const q=parseInt($('oQty').value,10)||0;const p=ACC.positions.find(x=>x.code===code);
   const est=$('oEst'),err=$('oErr');err.textContent='';
@@ -738,14 +842,14 @@ function updateEstimate(){
   else{est.innerHTML='<span>概算 <b class="num">'+yen(amt)+'</b></span><span>保有 <b class="num">'+(p?p.qty:0)+'株</b></span>'+(p?'<span>損益見込み <b class="num '+cls(q*(px-p.avg))+'">'+syen(q*(px-p.avg))+'</b></span>':'');if(!p)err.textContent='この銘柄は持っていません。';else if(q<=0)err.textContent='株数を入れてください。';else if(q>p.qty)err.textContent='保有は '+p.qty+'株です。';}
 }
 function submitOrder(){
-  const code=ui.drawer;if(!code)return;const S=store.settings;const p=ACC.positions.find(x=>x.code===code);const stop=$('oStop').value===''?null:parseFloat($('oStop').value);const tp=$('oTp').value===''?null:parseFloat($('oTp').value);
-  const ts=jstNow().toISOString().slice(0,19);const n=D.dates.length-1;
-  if(ui.side==='rule'){if(!p)return;store.orders.push({id:store.seq++,ts,code,side:'rule',stop,tp,mode:'close',priceDate:D.dates[n]});save();toast(D.stocks[code].name+'のルールを更新しました');closeDrawer();recalc();return;}
+  const code=ui.drawer;if(!code)return;const p=ACC.positions.find(x=>x.code===code);const stop=$('oStop').value===''?null:parseFloat($('oStop').value);const tp=$('oTp').value===''?null:parseFloat($('oTp').value);
+  const ts=jstNow().toISOString().slice(0,19);const A=D.all[code];const priceDate=(A&&A.d)||D.date;
+  if(ui.side==='rule'){if(!p)return;store.orders.push({id:store.seq++,ts,code,side:'rule',stop,tp,mode:'close',priceDate});save();toast(info(code).name+'のルールを更新しました');closeDrawer();recalc();return;}
   const q=parseInt($('oQty').value,10)||0;updateEstimate();if($('oErr').textContent)return;
-  const mode=$('oFill').value;const o={id:store.seq++,ts,code,side:ui.side,qty:q,mode,priceDate:D.dates[n]};if(ui.side==='buy'){o.stop=stop;o.tp=tp;}
+  const mode=$('oFill').value;const o={id:store.seq++,ts,code,side:ui.side,qty:q,mode,priceDate};if(ui.side==='buy'){o.stop=stop;o.tp=tp;}
   store.orders.push(o);save();$('oQty').dataset.touched='';
-  toast(D.stocks[code].name+' '+q+'株の'+(ui.side==='buy'?'買い':'売り')+'注文'+(mode==='close'?'を約定しました':'を受け付けました（次の営業日の始値で約定）'));
-  closeDrawer();recalc();
+  toast(info(code).name+' '+q+'株の'+(ui.side==='buy'?'買い':'売り')+'注文'+(mode==='close'?'を約定しました':'を受け付けました（次の営業日の始値で約定）'));
+  closeDrawer();ensureHist([code]).then(()=>recalc());
 }
 let toastT=null;function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2800);}
 
@@ -758,7 +862,7 @@ function bindSettings(){
   $('setGoal').addEventListener('change',()=>{store.settings.goal=Math.max(510000,parseInt($('setGoal').value,10)||1500000);save();recalc();});
   $('setMargin').addEventListener('change',()=>{store.settings.margin=$('setMargin').value==='1'?1:0;save();recalc();});
   $('btnCopy').addEventListener('click',()=>{const txt=JSON.stringify({orders:store.orders,settings:store.settings,seq:store.seq});$('backupBox').value=txt;const done=()=>toast('バックアップをコピーしました');if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(done).catch(()=>{$('backupBox').select();toast('下の枠の内容を手でコピーしてください');});else{$('backupBox').select();toast('下の枠の内容を手でコピーしてください');}});
-  $('btnImport').addEventListener('click',()=>{try{const s=JSON.parse($('backupBox').value);if(!s||!Array.isArray(s.orders))throw 0;store.orders=s.orders;Object.assign(store.settings,s.settings||{});store.seq=s.seq||(s.orders.length+1);save();toast('復元しました（'+s.orders.length+'件）');renderSettings();recalc();}catch(e){toast('復元できませんでした。バックアップの文字列を貼り付けてください');}});
+  $('btnImport').addEventListener('click',()=>{try{const s=JSON.parse($('backupBox').value);if(!s||!Array.isArray(s.orders))throw 0;store.orders=s.orders;Object.assign(store.settings,s.settings||{});store.seq=s.seq||(s.orders.length+1);save();toast('復元しました（'+s.orders.length+'件）');renderSettings();ensureHist(store.orders.map(o=>o.code)).then(()=>recalc());}catch(e){toast('復元できませんでした。バックアップの文字列を貼り付けてください');}});
   $('btnReset').addEventListener('click',()=>{$('resetConfirm').hidden=false;});
   $('btnResetNo').addEventListener('click',()=>{$('resetConfirm').hidden=true;});
   $('btnResetYes').addEventListener('click',()=>{store.orders=[];store.seq=1;save();$('resetConfirm').hidden=true;shownBal=null;toast('50万円からやり直します');recalc();});
@@ -767,34 +871,41 @@ function bindSettings(){
 /* ========== 再計算 ========== */
 function recalc(){
   ACC=runAccount();LEAGUE=runLeague();
-  renderHeader();renderAccount();renderPositions();renderLeague();renderBoard();renderLog();
+  renderHeader();renderTape();renderAccount();renderPositions();renderLeague();renderBoard();renderLog();
   if(ui.drawer)renderDrawer();
-  window.claude&&window.claude.hot&&window.claude.hot.snapshot&&window.claude.hot.snapshot(()=>({drawer:ui.drawer,side:ui.side,group:ui.group,sort:ui.sort}));
+  window.claude&&window.claude.hot&&window.claude.hot.snapshot&&window.claude.hot.snapshot(()=>({drawer:ui.drawer,side:ui.side,group:ui.group}));
 }
 
 /* ========== 初期化 ========== */
-function init(data,hot){
-  D=data;load();computeInd();renderSettings();bindSettings();renderTape();renderToday();
-  const gc=$('groupChips');[['all','すべて'],['held','保有中'],['value','バリュー'],['momentum','モメンタム'],['highvol','高ボラ'],['large','大型']].forEach(([g,l])=>{const b=document.createElement('button');b.type='button';b.className='chip';b.dataset.g=g;b.textContent=l;b.addEventListener('click',()=>{ui.group=g;renderBoard();});gc.appendChild(b);});
-  $('sortSel').addEventListener('change',()=>{ui.sort=$('sortSel').value;renderBoard();});
+function init(hot){
+  load();renderSettings();bindSettings();renderToday();
+  const gc=$('groupChips');BOARDS.forEach(([g,l])=>{const b=document.createElement('button');b.type='button';b.className='chip';b.dataset.g=g;b.textContent=l;b.addEventListener('click',()=>{ui.group=g;ui.more=0;renderBoard();});gc.appendChild(b);});
+  const secs=[...new Set(Object.values(D.all).map(a=>a.sec).filter(Boolean))].sort();secs.forEach(sc=>{const op=document.createElement('option');op.value=sc;op.textContent=sc;$('secSel').appendChild(op);});
+  $('mktSel').addEventListener('change',()=>{ui.mkt=$('mktSel').value;ui.more=0;renderBoard();});$('secSel').addEventListener('change',()=>{ui.sec=$('secSel').value;ui.more=0;renderBoard();});$('liqSel').addEventListener('change',()=>{ui.liq=$('liqSel').value;ui.more=0;renderBoard();});
+  $('boardMore').addEventListener('click',()=>{ui.more++;renderBoard();});
   $('leagueStart').addEventListener('change',()=>{store.settings.league=$('leagueStart').value;save();recalc();});
-  const lc=$('leagueChips');const last=D.dates[D.dates.length-1];const back=(k)=>D.dates[Math.max(0,D.dates.length-1-k)];
+  const lc=$('leagueChips');const back=k=>D.dates[Math.max(0,D.dates.length-1-k)];
   [[DEFAULT_LEAGUE,'チャレンジ開始（10/26）'],[back(21),'1か月前'],[back(63),'3か月前'],[D.dates[0],'いちばん古い日']].forEach(([iso,l])=>{if(iso<D.dates[0])iso=D.dates[0];const b=document.createElement('button');b.type='button';b.className='chip';b.textContent=l;b.addEventListener('click',()=>{store.settings.league=iso;save();recalc();});lc.appendChild(b);});
-  $('btnOrder').addEventListener('click',()=>openDrawer(ui.drawer||Object.keys(D.stocks)[0],'buy'));
-  const ds=$('dSel');Object.values(D.stocks).sort((a,b)=>a.code.localeCompare(b.code)).forEach(s=>{const op=document.createElement('option');op.value=s.code;op.textContent=s.code+' '+s.name;ds.appendChild(op);});ds.addEventListener('change',()=>{ui.drawer=ds.value;$('oQty').dataset.touched='';renderDrawer();});
+  attachSearch($('searchBox'),$('searchResults'),code=>openDrawer(code,'buy'));
+  attachSearch($('dSearch'),$('dSearchResults'),code=>{openDrawer(code,'buy');});
+  $('btnOrder').addEventListener('click',()=>{if(ui.drawer)openDrawer(ui.drawer,'buy');else{$('searchBox').focus();toast('コードか社名を入れて銘柄を選んでください');}});
   $('dClose').addEventListener('click',closeDrawer);$('scrim').addEventListener('click',closeDrawer);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&ui.drawer)closeDrawer();});
   $('sideBuy').addEventListener('click',()=>{ui.side='buy';renderDrawer();});$('sideSell').addEventListener('click',()=>{ui.side='sell';renderDrawer();});
   $('oQty').addEventListener('input',()=>{$('oQty').dataset.touched='1';updateEstimate();});$('oMax').addEventListener('click',()=>{const p=ACC.positions.find(x=>x.code===ui.drawer);$('oQty').value=ui.side==='sell'?(p?p.qty:0):maxQty(ui.drawer);$('oQty').dataset.touched='1';updateEstimate();});
   $('oStop').addEventListener('input',updateEstimate);$('oTp').addEventListener('input',updateEstimate);$('oSubmit').addEventListener('click',submitOrder);
-  if(hot&&hot.group){ui.group=hot.group;ui.sort=hot.sort||'ret1';$('sortSel').value=ui.sort;}
+  if(hot&&hot.group){ui.group=hot.group;}
   recalc();
-  if(hot&&hot.drawer&&D.stocks[hot.drawer])openDrawer(hot.drawer,hot.side==='sell'?'sell':hot.side==='rule'?'rule':'buy');
+  if(hot&&hot.drawer&&(D.all[hot.drawer]||D.stocks[hot.drawer]))openDrawer(hot.drawer,hot.side==='sell'?'sell':hot.side==='rule'?'rule':'buy');
   let rto=null;window.addEventListener('resize',()=>{clearTimeout(rto);rto=setTimeout(()=>{renderRace();if(ui.drawer)renderDrawer();},150);});
 }
 function boot(hot){
   const embedded=JSON.parse(document.getElementById('data').textContent);
-  if(embedded){embedded.snapshot=true;init(embedded,hot);return;}
-  Promise.all([fetch('paper_prices.json').then(r=>r.json()),fetch('data.json').then(r=>r.json())]).then(([pp,dj])=>init(normalize(pp,dj),hot)).catch(e=>{document.querySelector('.wrap').insertAdjacentHTML('afterbegin','<p class="banner">株価データを読み込めませんでした（'+e+'）。しばらくして開き直してください。</p>');});
+  const getJson=(url,opt)=>fetch(url,opt).then(r=>{if(!r.ok)throw new Error(url+' '+r.status);return r.json();});
+  const start=(pp,dj,L,snapshot)=>{buildD(pp,dj,L);if(snapshot)D.snapshot=true;load();return ensureHist(store.orders.map(o=>o.code)).then(()=>init(hot));};
+  if(embedded){start(embedded.paper,embedded.n225,embedded.latest,true);return;}
+  Promise.all([getJson('paper_prices.json',{cache:'no-cache'}),getJson('data.json',{cache:'no-cache'}),getJson(DATA_BASE+'latest.json',{cache:'no-cache'}).catch(()=>null)])
+    .then(([pp,dj,L])=>{if(!L)document.querySelector('.wrap').insertAdjacentHTML('afterbegin','<p class="banner">全銘柄のデータ（market-data）を読み込めなかったので、候補40銘柄だけで動いています。</p>');return start(pp,dj,L,false);})
+    .catch(e=>{document.querySelector('.wrap').insertAdjacentHTML('afterbegin','<p class="banner">株価データを読み込めませんでした（'+e+'）。しばらくして開き直してください。</p>');});
 }
 if(window.claude&&window.claude.hot&&window.claude.hot.ready)window.claude.hot.ready(boot);else boot((window.claude&&window.claude.hot&&window.claude.hot.data)||{});
 })();
